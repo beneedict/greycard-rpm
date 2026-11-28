@@ -1,0 +1,22 @@
+# Startet den COPR-Bau, wenn sich die Spec auf main aendert.
+# Das Secret COPR_WEBHOOK_URL enthaelt die Adresse aus COPR unter
+# "Settings" -> "Integrations" -> "Custom webhook".
+name: COPR-Bau
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "greycard.spec"
+  workflow_dispatch:
+
+jobs:
+  copr:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Webhook aufrufen
+        env:
+          COPR_WEBHOOK_URL: ${{ secrets.COPR_WEBHOOK_URL }}
+        run: |
+          test -n "$COPR_WEBHOOK_URL" || { echo "Secret COPR_WEBHOOK_URL fehlt" >&2; exit 1; }
+          curl -fsS -X POST -H 'Content-Type: application/json' -d '{}' "$COPR_WEBHOOK_URL"
