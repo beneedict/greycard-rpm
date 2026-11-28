@@ -38,8 +38,8 @@ Wrapper:
 | `make-srpm.sh` | Lädt das Quellarchiv des Tags und erzeugt das SRPM in `out/`. |
 | `copr-custom.sh` | Skript für die COPR-Quellmethode „Custom“. Holt Spec und Quellen in COPR. |
 | `scripts/bump.sh` | Setzt die Version und legt einen Changelog-Eintrag an. |
-| `.github/workflows/update.yml` | Prüft täglich auf neue Releases und schreibt die Version auf `main`. |
-| `.github/workflows/copr.yml` | Startet den COPR-Bau nach Änderungen an der Spec auf `main`. |
+| `.github/workflows/update.yml` | Prüft täglich auf neue Releases, schreibt die Version auf `main` und ruft den COPR-Webhook. |
+| `.github/workflows/copr.yml` | Startet den COPR-Bau bei Spec-Änderungen auf `main` (von Hand gepusht) oder per „Run workflow“. |
 
 ## Voraussetzungen
 
@@ -80,9 +80,20 @@ copr-cli add-package-custom greycard --name greycard --script copr-custom.sh \
 
 `--timeout 43200` erlaubt 12 Stunden pro Bau; nötig ist das nur als Sicherheitsnetz.
 
-3. Trage den Webhook ein: COPR → „Settings“ → „Integrations“ → „Custom webhook“
-   kopieren und im GitHub-Repo als Secret `COPR_WEBHOOK_URL` ablegen:
-   `gh secret set COPR_WEBHOOK_URL`
+3. Trage den Webhook ein: COPR → „Settings“ → „Integrations“ → „Custom webhook“.
+   Die Adresse braucht den Paketnamen am Ende, sonst antwortet COPR mit
+   `PACKAGE_NAME_REQUIRED`:
+
+```
+https://copr.fedorainfracloud.org/webhooks/custom/<ID>/<UUID>/greycard/
+```
+
+   Sie gehört ins GitHub-Repo als Secret `COPR_WEBHOOK_URL`:
+
+```
+printf '%s' 'https://copr.fedorainfracloud.org/webhooks/custom/<ID>/<UUID>/greycard/' \
+    | gh secret set COPR_WEBHOOK_URL
+```
 
 4. Erlaube Actions das Schreiben: „Settings“ → „Actions“ → „General“ →
    „Workflow permissions“ → „Read and write permissions“.
@@ -99,8 +110,13 @@ mit Version.
    Tag und prüft, dass Tag und Workspace-Version übereinstimmen, dass ein Lockfile
    da ist und dass `cargo metadata --locked` aufgeht.
 2. `scripts/bump.sh` setzt Version und Changelog und committet auf `main`.
-3. Der Push auf `greycard.spec` ruft den COPR-Webhook; COPR klont
-   `beneedict/greycard-rpm`, lädt das Tag-Archiv und baut.
+3. Danach ruft `update.yml` den COPR-Webhook auf. Das muss der Workflow selbst
+   tun: Pushes mit dem `GITHUB_TOKEN` starten keine anderen Workflows, `copr.yml`
+   läuft dabei also nicht an. Der Webhook-Aufruf kommt erst nach einem
+   erfolgreichen Push und nur, wenn wirklich eine neue Version anstand.
+   COPR klont `beneedict/greycard-rpm`, lädt das Tag-Archiv und baut.
+   `copr.yml` bleibt für von Hand gepushte Spec-Änderungen und
+   „Run workflow“.
 
 Schlägt die Prüfung fehl, öffnet der Workflow ein Issue und lässt die Version
 stehen. Schlägt der COPR-Bau fehl, bleibt die letzte gute Version im Repository

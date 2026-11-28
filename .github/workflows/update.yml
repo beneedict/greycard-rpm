@@ -1,8 +1,8 @@
 # Prueft taeglich auf ein neues greycard-Release und zieht die Version nach.
-# Sind Tag und Lockfile in Ordnung, committet der Workflow auf main; der
-# Push auf greycard.spec startet dann .github/workflows/copr.yml und damit
-# den COPR-Bau. Schlaegt die Pruefung fehl, entsteht ein Issue und die
-# Version bleibt stehen.
+# Sind Tag und Lockfile in Ordnung, committet der Workflow auf main und ruft
+# den COPR-Webhook selbst auf: ein Push mit dem GITHUB_TOKEN startet keine
+# anderen Workflows, copr.yml laeuft dabei also nicht an. Schlaegt die
+# Pruefung fehl, entsteht ein Issue und die Version bleibt stehen.
 name: Neue greycard-Version
 
 on:
@@ -87,6 +87,17 @@ jobs:
           git commit -m "Update auf greycard $V"
           git push origin HEAD:main
 
+      # Der Push oben kommt vom GITHUB_TOKEN und loest keine anderen
+      # Workflows aus. Schlaegt er fehl, bricht der Job vorher ab.
+      - name: COPR-Bau starten
+        id: webhook
+        if: steps.version.outputs.skip == 'false'
+        env:
+          COPR_WEBHOOK_URL: ${{ secrets.COPR_WEBHOOK_URL }}
+        run: |
+          test -n "$COPR_WEBHOOK_URL" || { echo "Secret COPR_WEBHOOK_URL fehlt" >&2; exit 1; }
+          curl -fsS -X POST -H 'Content-Type: application/json' -d '{}' "$COPR_WEBHOOK_URL"
+
       - name: Issue bei Fehler
         if: failure() && steps.version.outputs.skip == 'false'
         env:
@@ -98,6 +109,7 @@ jobs:
             echo "Lauf: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
             echo
             echo "Upstream-Pruefung: ${{ steps.upstream.outcome }}"
+            echo "Webhook: ${{ steps.webhook.outcome }}"
             echo
             echo "Von Hand: \`scripts/bump.sh $V\`, committen, pushen. COPR baut dann."
             echo "COPR behaelt bis dahin die letzte gute Version."
