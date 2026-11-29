@@ -17,7 +17,7 @@
 
 Name:           greycard
 Version:        0.13.1
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Raw photo editor with a scene-referred color pipeline
 
 License:        GPL-3.0-or-later
@@ -56,6 +56,15 @@ The package carries the command line as "greycard" and the editor as
 %autosetup -n greycard-%{version}
 
 %build
+# Fedora setzt RUSTFLAGS mit -Cdebuginfo=2 -Ccodegen-units=1 -Cstrip=none
+# und ueberschreibt damit das Cargo-Profil von upstream (debuginfo 0,
+# codegen-units 16, strip). Das Paket braucht keine Debug-Info
+# (%%global debug_package %%{nil}), und greycard-slint mit 64 MB
+# generiertem Code wird so als ein LLVM-Modul mit voller Debug-Info
+# uebersetzt: weit ueber 6,9 GiB, auf dem tmpfs-Chroot von COPR im RAM.
+# Ohne die Variablen gilt das Profil aus Cargo.toml, wie in release.yml.
+unset RUSTFLAGS
+
 export CARGO_HOME="$PWD/.cargo-home"
 # Die Versionsstempelung des Build-Skripts: kein "dirty", kein git noetig.
 export GREYCARD_RELEASE=1
@@ -64,6 +73,14 @@ export GREYCARD_RELEASE=1
 # daneben, in target/release. Vor dem Cargo-Bau, damit ein fehlgeschlagener
 # Download in Sekunden scheitert statt nach einer Stunde.
 scripts/ort-dylib.sh release
+
+# target/ort-dylib/<hash>/src ist nur das entpackte Archiv von pyke
+# (libonnxruntime.a und Dawn). Die Bibliotheken liegen als eigene Dateien
+# in lib/ daneben, und target/release/ zeigt als Symlink dorthin. Der
+# Cargo-Bau liest src/ nicht: ort ist load-dynamic und linkt nichts. In
+# COPR liegt target/ auf tmpfs, also das Entpackte weg, bevor
+# greycard-slint den Speicher braucht (rund 129 MiB).
+rm -rf target/ort-dylib/*/src
 
 # Zwei Stufen: greycard-slint (64 MB generierter UI-Code) braucht allein
 # 6,5 bis 6,9 GiB in einem rustc-Prozess, unabhaengig von opt-level und
@@ -79,8 +96,11 @@ scripts/ort-dylib.sh release
 # einspurig neu. Namen mit zwei Versionen bleiben weg: ihre Bibliotheken
 # kollidierten in target/release. Sie entstehen als Abhaengigkeit.
 export CARGO_BUILD_JOBS=%{_smp_build_ncpus}
-fremd=$(cargo tree --locked -p greycard-ui -p greycard-cli \
-    -e normal,no-proc-macro --prefix none --format '{p}' |
+# Ein Fehler von cargo tree soll hier scheitern und nicht erst bei test -n:
+# in einer Pipeline ohne pipefail kam nur dessen irrefuehrende Meldung.
+baume=$(cargo tree --locked -p greycard-ui -p greycard-cli \
+    -e normal,no-proc-macro --prefix none --format '{p}')
+fremd=$(printf '%s\n' "$baume" |
     awk 'NF >= 2 && $3 !~ /^\(\// { name[$1 "@" substr($2, 2)] = $1 }
          END { for (s in name) n[name[s]]++
                for (s in name) if (n[name[s]] == 1) print "-p", s }')
@@ -150,6 +170,10 @@ done
 %{_datadir}/mime/packages/greycard.xml
 
 %changelog
+* Sun Nov 29 2026 Benedikt Nimmervoll <nimmervoll.benedikt+copr@gmail.com> - 0.13.1-2
+- Fedoras RUSTFLAGS nicht anwenden (debuginfo=2, codegen-units=1)
+- Entpacktes ONNX-Runtime-Archiv vor dem Cargo-Bau loeschen
+
 * Sun Nov 29 2026 Benedikt Nimmervoll <nimmervoll.benedikt+copr@gmail.com> - 0.13.1-1
 - Update auf greycard 0.13.1
 
