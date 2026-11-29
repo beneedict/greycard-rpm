@@ -41,6 +41,14 @@ jobs:
           latest="${latest#v}"
           current="$(sed -n 's/^Version:[[:space:]]*//p' greycard.spec)"
           echo "latest=$latest" >> "$GITHUB_OUTPUT"
+          # RPM erlaubt in Version: nur Ziffern und Punkte. Ein Prerelease
+          # wie 0.14.0-rc1 wuerde erst beim COPR-Bau scheitern; sort -V
+          # haelt ihn zudem fuer neuer als 0.14.0. Also ueberspringen.
+          if ! [[ "$latest" =~ ^[0-9]+(\.[0-9]+)*$ ]]; then
+            echo "::warning::Upstream-Version '$latest' ist fuer RPM ungueltig (nur Ziffern und Punkte erlaubt), Update uebersprungen."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           echo "Spec: $current, Upstream: $latest"
           skip=false
           if [[ "$latest" == "$current" ]]; then

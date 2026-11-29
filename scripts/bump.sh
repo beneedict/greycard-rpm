@@ -6,6 +6,23 @@ set -euo pipefail
 v=${1:?Aufruf: scripts/bump.sh <version-ohne-v>}
 spec="$(cd "$(dirname "$0")/.." && pwd)/greycard.spec"
 
+# RPM erlaubt in Version: nur Ziffern und Punkte. Ein Prerelease wie
+# 0.14.0-rc1 wuerde erst beim Bau scheitern; hier abweisen.
+if ! [[ "$v" =~ ^[0-9]+(\.[0-9]+)*$ ]]; then
+  echo "Ungueltige Version: $v" >&2
+  echo "Erlaubt sind nur Ziffern, durch Punkte getrennt, z. B. 0.14.0." >&2
+  echo "Prereleases werden nicht paketiert." >&2
+  exit 1
+fi
+
+# Steht die Version schon drin, ist nichts zu tun. Sonst entstuende bei
+# jedem Lauf ein weiterer Changelog-Eintrag.
+current="$(sed -n 's/^Version:[[:space:]]*//p' "$spec")"
+if [[ "$current" == "$v" ]]; then
+  echo "Version $v steht bereits in $spec, nichts zu tun."
+  exit 0
+fi
+
 sed -i -E "s/^Version:[[:space:]]+.*/Version:        $v/" "$spec"
 sed -i -E "s/^Release:[[:space:]]+.*/Release:        1%{?dist}/" "$spec"
 
