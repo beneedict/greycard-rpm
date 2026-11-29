@@ -17,7 +17,7 @@
 
 Name:           greycard
 Version:        0.13.0
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Raw photo editor with a scene-referred color pipeline
 
 License:        GPL-3.0-or-later
@@ -57,7 +57,6 @@ The package carries the command line as "greycard" and the editor as
 
 %build
 export CARGO_HOME="$PWD/.cargo-home"
-export CARGO_BUILD_JOBS=%{_smp_build_ncpus}
 # Die Versionsstempelung des Build-Skripts: kein "dirty", kein git noetig.
 export GREYCARD_RELEASE=1
 
@@ -66,6 +65,32 @@ export GREYCARD_RELEASE=1
 # Download in Sekunden scheitert statt nach einer Stunde.
 scripts/ort-dylib.sh release
 
+# Zwei Stufen: greycard-slint (64 MB generierter UI-Code) braucht allein
+# 6,5 bis 6,9 GiB in einem rustc-Prozess, unabhaengig von opt-level und
+# Jobzahl. Laufen drei weitere rustc-Prozesse daneben, lagert der Builder
+# mit 7,6 GiB aus und kommt nicht voran.
+#
+# Stufe 1 baut mit allen Kernen jedes Fremdpaket aus dem Baum der beiden
+# Binaries. Die Liste kommt aus cargo tree, als name@version. Sie nennt
+# nur Fremdpakete: dann loest Cargo die Features ueber den ganzen
+# Workspace auf, und das ergibt dieselben Units wie in Stufe 2 (laut
+# --unit-graph). Steht ein Mitglied in der Liste (-p greycard-cli),
+# gelten nur dessen Features, und Stufe 2 uebersetzt 593 von 872 Units
+# einspurig neu. Namen mit zwei Versionen bleiben weg: ihre Bibliotheken
+# kollidierten in target/release. Sie entstehen als Abhaengigkeit.
+export CARGO_BUILD_JOBS=%{_smp_build_ncpus}
+fremd=$(cargo tree --locked -p greycard-ui -p greycard-cli \
+    -e normal,no-proc-macro --prefix none --format '{p}' |
+    awk 'NF >= 2 && $3 !~ /^\(\// { name[$1 "@" substr($2, 2)] = $1 }
+         END { for (s in name) n[name[s]]++
+               for (s in name) if (n[name[s]] == 1) print "-p", s }')
+# Ohne Liste baute Cargo den ganzen Workspace, greycard-slint inklusive.
+test -n "$fremd"
+cargo build --locked --release --lib $fremd
+
+# Stufe 2 baut einspurig, was bleibt: die greycard-Crates, slint-build,
+# greycard-slint und greycard-ui.
+export CARGO_BUILD_JOBS=1
 cargo build --locked --release -p greycard-ui -p greycard-cli
 
 %install
@@ -125,5 +150,8 @@ done
 %{_datadir}/mime/packages/greycard.xml
 
 %changelog
+* Sun Nov 29 2026 Benedikt Nimmervoll <nimmervoll.benedikt+copr@gmail.com> - 0.13.0-2
+- greycard-slint einspurig bauen (6,9 GiB in einem rustc-Prozess)
+
 * Sat Nov 28 2026 Benedikt Nimmervoll <nimmervoll.benedikt+copr@gmail.com> - 0.13.0-1
 - Erstes Paket: greycard 0.13.0, gebaut aus dem Quellcode
