@@ -16,8 +16,8 @@
 %global debug_package %{nil}
 
 Name:           greycard
-Version:        0.13.0
-Release:        2%{?dist}
+Version:        0.13.1
+Release:        1%{?dist}
 Summary:        Raw photo editor with a scene-referred color pipeline
 
 License:        GPL-3.0-or-later
@@ -150,6 +150,9 @@ done
 %{_datadir}/mime/packages/greycard.xml
 
 %changelog
+* Sun Nov 29 2026 Benedikt Nimmervoll <nimmervoll.benedikt+copr@gmail.com> - 0.13.1-1
+- Update auf greycard 0.13.1
+
 * Sun Nov 29 2026 Benedikt Nimmervoll <nimmervoll.benedikt+copr@gmail.com> - 0.13.0-2
 - greycard-slint einspurig bauen (6,9 GiB in einem rustc-Prozess)
 
