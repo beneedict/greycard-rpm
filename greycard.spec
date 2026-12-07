@@ -16,8 +16,8 @@
 %global debug_package %{nil}
 
 Name:           greycard
-Version:        0.13.1
-Release:        2%{?dist}
+Version:        0.14.0
+Release:        1%{?dist}
 Summary:        Raw photo editor with a scene-referred color pipeline
 
 License:        GPL-3.0-or-later
@@ -170,6 +170,9 @@ done
 %{_datadir}/mime/packages/greycard.xml
 
 %changelog
+* Mon Dec 07 2026 Benedikt Nimmervoll <nimmervoll.benedikt+copr@gmail.com> - 0.14.0-1
+- Update auf greycard 0.14.0
+
 * Sun Nov 29 2026 Benedikt Nimmervoll <nimmervoll.benedikt+copr@gmail.com> - 0.13.1-2
 - Fedoras RUSTFLAGS nicht anwenden (debuginfo=2, codegen-units=1)
 - Entpacktes ONNX-Runtime-Archiv vor dem Cargo-Bau loeschen
