@@ -16,7 +16,7 @@
 %global debug_package %{nil}
 
 Name:           greycard
-Version:        0.14.0
+Version:        0.14.1
 Release:        1%{?dist}
 Summary:        Raw photo editor with a scene-referred color pipeline
 
@@ -170,6 +170,9 @@ done
 %{_datadir}/mime/packages/greycard.xml
 
 %changelog
+* Sat Dec 12 2026 Benedikt Nimmervoll <nimmervoll.benedikt+copr@gmail.com> - 0.14.1-1
+- Update auf greycard 0.14.1
+
 * Mon Dec 07 2026 Benedikt Nimmervoll <nimmervoll.benedikt+copr@gmail.com> - 0.14.0-1
 - Update auf greycard 0.14.0
 
